@@ -1,0 +1,62 @@
+# Codemagic build: unsigned iOS IPA (mirrors .github/workflows/ios-ipa.yml)
+# Used because GitHub-hosted macOS runners are unavailable for this account.
+workflows:
+  ios-unsigned-ipa:
+    name: iOS Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      node: 18
+      vars:
+        NO_FLIPPER: "1"
+        IOS_WORKSPACE: ios/LxMusicMobile.xcworkspace
+        IOS_SCHEME: LxMusicMobile
+        BUNDLE_ID: com.LX-YMusic.shuhao
+    cache:
+      cache_paths:
+        - /node_modules
+        - /ios/Pods
+    scripts:
+      - name: Install npm dependencies
+        script: npm install
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Build unsigned iOS app
+        script: |
+          set -o pipefail
+          export PACKAGE_VERSION=$(date +%Y%m%d)
+          export PACKAGE_VERSION_CODE=$(date +%Y%m%d)
+          mkdir -p build
+          xcodebuild \
+            -workspace "" \
+            -scheme "" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            PRODUCT_BUNDLE_IDENTIFIER="" \
+            MARKETING_VERSION="" \
+            CURRENT_PROJECT_VERSION="" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            clean build 2>&1 | tee build/xcodebuild.log
+      - name: Show first Xcode errors
+        script: |
+          if ! [ -d build/DerivedData/Build/Products/Release-iphoneos ]; then
+            grep -n -C 3 "error:" build/xcodebuild.log | head -120 || true
+          fi
+      - name: Package unsigned IPA
+        script: |
+          APP_PATH="$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
+          test -n ""
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "" build/Payload/
+          cd build
+          zip -qry "LX-Y-Music-v$(date +%Y%m%d)-ios-unsigned.ipa" Payload
+    artifacts:
+      - build/*.ipa
+      - build/xcodebuild.log
