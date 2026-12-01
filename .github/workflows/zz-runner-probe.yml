@@ -1,0 +1,8 @@
+name: runner-test
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: hello
+        run: echo hello-from-ubuntu && uname -a
